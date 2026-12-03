@@ -85,6 +85,115 @@ Run `pip install -r requirements.txt` and open [`explore.ipynb`](explore.ipynb) 
 
 ---
 
+## Build labelled windows with GridWaveforms
+
+This example makes 10 ms decision windows every 5 ms from PROTECT-90 v1.0.0
+episode 0. Put the original ZIP and CSV from the
+[Zenodo release](https://doi.org/10.5281/zenodo.21109169) in the same directory.
+The ZIP download is about 12 GB. The steps below extract just one episode.
+Use the pickle files from the trusted dataset release.
+
+With Git and Python 3.12 installed, create a virtual environment and install
+the pinned GridWaveforms release candidate. These commands use a POSIX shell.
+
+```sh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install 'gridwaveforms[contract] @ git+https://github.com/julianoelhaf/GridWaveforms.git@b47050c6e74b8ece858a821770b7f637ab5e3b62'
+```
+
+Set `DATA_DIR` to the download directory and choose a new workspace.
+
+```sh
+export DATA_DIR="/absolute/path/to/PROTECT-90-downloads"
+export WORK="$PWD/protect90-episode0"
+
+python - <<'PY'
+import os
+from pathlib import Path, PurePosixPath
+from shutil import copyfile, copyfileobj
+from zipfile import ZipFile
+
+data = Path(os.environ["DATA_DIR"])
+work = Path(os.environ["WORK"])
+episode = "0_sample_hv_double_line_90kv.pkl"
+label_csv = "hv_double_line_90kv_labels.csv"
+
+with ZipFile(data / "hv_double_line_90kv_preprocessed_data.zip") as archive:
+    entries = [item for item in archive.infolist()
+               if not item.is_dir() and PurePosixPath(item.filename).name == episode]
+    if len(entries) != 1:
+        raise ValueError(f"Expected one archive entry for {episode}, found {len(entries)}")
+    work.mkdir()
+    episodes = work / "input" / "preprocessed_data"
+    episodes.mkdir(parents=True)
+    with archive.open(entries[0]) as source, (episodes / episode).open("wb") as target:
+        copyfileobj(source, target)
+
+copyfile(data / label_csv, work / "input" / label_csv)
+PY
+```
+
+The staged input has this layout.
+
+```text
+protect90-episode0/
+└── input/
+    ├── hv_double_line_90kv_labels.csv
+    └── preprocessed_data/
+        └── 0_sample_hv_double_line_90kv.pkl
+```
+
+Build into a separate directory. GridWaveforms matches the staged recording
+to its event annotation by `sample_id` and writes the waveform array, Parquet
+labels, metadata, and manifest under `build/windows/PROTECT-90/`.
+
+```sh
+mkdir "$WORK/build"
+python -m gridwaveforms.create_windows dataset=protect90 \
+  "paths.benchmark_root=$WORK/build" \
+  "dataset.tmp_data_directory=$WORK/input" \
+  window_extraction.window_length=0.010 \
+  window_extraction.step_length_seconds=0.005
+```
+
+Open the exact partition and inspect the first window labelled `fault_start`.
+The waveform and label use the same row position.
+
+```sh
+python - <<'PY'
+import os
+from pathlib import Path
+
+from gridwaveforms import open_windows
+
+raw = (Path(os.environ["WORK"]) / "build" / "windows" / "PROTECT-90"
+       / "X_hv_double_line_90kv_W0p010_S0p005.raw")
+windows = open_windows(raw)
+relay = windows.relay("Bus_2_Line_02_03A", order="current-first")
+position = next(i for i, status in enumerate(windows.labels["status"])
+                if status == "fault_start")
+currents = relay.x[position][:, :3]
+label = windows.labels.iloc[position]
+
+print(currents.shape)  # (64, 3)
+print([(channel["phase"], channel["unit"]) for channel in relay.channels[:3]])
+# [('L1', 'A'), ('L2', 'A'), ('L3', 'A')]
+print(label[["sample_id", "window_idx", "status"]].to_dict())
+# {'sample_id': 0, 'window_idx': 15, 'status': 'fault_start'}
+PY
+```
+
+Episode 0 produces 31 windows across 48 channels. A 10 ms window at 6.4 kHz
+contains 64 samples per channel. When evaluating a
+model, keep all overlapping windows and all relay views from one episode in
+the same fold. The example uses one window geometry. For paper-specific
+geometries, channels, and splits, refer to the
+[IJEPES evaluation framework](https://github.com/julianoelhaf/protection-eval-framework)
+and the [deep-learning companion](https://github.com/julianoelhaf/dl-fault-analysis).
+
+---
+
 ## Schema
 
 ### Episode DataFrame — `(6400, 49)`
