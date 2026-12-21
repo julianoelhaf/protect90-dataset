@@ -1,0 +1,43 @@
+{
+  "dataset": "PROTECT-90",
+  "dataset_version": "1.0.0",
+  "doi": "10.5281/zenodo.21109169",
+  "version": "v1",
+  "episodes": 9022,
+  "id_column": "sample_id",
+  "folds": 5,
+  "roles": [
+    "train",
+    "val",
+    "test"
+  ],
+  "validation_per_fold": 1083,
+  "seed": 42,
+  "generator": "numpy.random.PCG64",
+  "numpy_version": "2.4.1",
+  "stratum_order": [
+    "fault_type",
+    "fault_target",
+    "location_decile"
+  ],
+  "fault_order": [
+    "AG",
+    "BG",
+    "CG",
+    "AB",
+    "AC",
+    "BC",
+    "ABG",
+    "ACG",
+    "BCG",
+    "ABC"
+  ],
+  "line_order": [
+    "Line_1_2_a",
+    "Line_1_2_b",
+    "Line_2_3_a",
+    "Line_2_3_b"
+  ],
+  "labels_sha256": "c1f35ae428894fea893514986d0e55685b66e96bec2d15299f1c7ba3ec93a402",
+  "assignments_sha256": "3823e67ca4727853ffd41c20bbf2d0470d006ae797fbdf4b926c6cf01e6127bc"
+}

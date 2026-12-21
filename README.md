@@ -229,8 +229,14 @@ e.g. `Bus_2_Line_02_03A_vol_L3_V` = phase-L3 voltage at the **Bus-2** relay of l
 | `*_on`, `ext_grid_*`, `load_*` | topology switching states, external-grid strength, load set-points |
 
 Suggested task targets: `sc_type`/`phase_select` (fault classification), `fault_target` (fault-line
-identification), `sc_location` (fault localization). No predefined train/test split is provided —
-**episode-wise partitioning** is recommended to prevent temporal leakage.
+identification), `sc_location` (fault localization).
+
+### Optional episode-level reference split
+
+[Reference split v1](splits/v1/README.md) fixes five train/validation/test
+partitions for all four tasks and all window lengths. Join by `sample_id` before
+filtering task-specific windows. This companion file is separate from the
+original Zenodo release. To reproduce a previous study, use its archived folds.
 
 ---
 
